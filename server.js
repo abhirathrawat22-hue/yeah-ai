@@ -1,0 +1,65 @@
+require("dotenv").config();
+
+const express = require("express");
+const path = require("path");
+const { GoogleGenAI } = require("@google/genai");
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+
+const ai = new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY
+});
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
+
+app.post("/api/chat", async (req, res) => {
+    try {
+        const { message, history = [] } = req.body;
+
+        if (!message || typeof message !== "string") {
+            return res.status(400).json({ error: "Please enter a message." });
+        }
+
+        const safeHistory = Array.isArray(history)
+            ? history
+                .filter(
+                    (item) =>
+                        item &&
+                        (item.role === "user" || item.role === "assistant") &&
+                        typeof item.content === "string"
+                )
+                .slice(-20)
+            : [];
+
+        const contents = [
+            ...safeHistory.map((item) => ({
+                role: item.role === "assistant" ? "model" : "user",
+                parts: [{ text: item.content }]
+            })),
+            { role: "user", parts: [{ text: message }] }
+        ];
+
+        const response = await ai.models.generateContent({
+            model: process.env.GEMINI_MODEL || "gemini-4-hydrogen",
+            contents,
+            config: {
+                systemInstruction:
+                    "You are Yeah AI, a helpful, intelligent, and friendly AI assistant. Answer clearly and accurately."
+            }
+        });
+
+        res.json({ reply: response.text });
+    } catch (error) {
+        console.error("AI error:", error.message);
+        res.status(500).json({
+            error: "Something went wrong. Please try again."
+        });
+    }
+});
+
+app.listen(PORT, () => {
+    console.log(`Yeah AI running at http://localhost:${PORT}`);
+});
