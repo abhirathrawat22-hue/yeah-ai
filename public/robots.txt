@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
-Sitemap: https://YOUR-LIVE-SITE-URL/sitemap.xml
+Disallow: /api/
+
+Sitemap: https://yeah-ai.onrender.com/sitemap.xml
