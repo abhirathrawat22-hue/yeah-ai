@@ -7,7 +7,6 @@ const { GoogleGenAI } = require("@google/genai");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-
 const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
@@ -15,8 +14,18 @@ const ai = new GoogleGenAI({
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+app.get("/api/health", (req, res) => {
+    res.json({ ok: true, hasKey: Boolean(process.env.GEMINI_API_KEY) });
+});
+
 app.post("/api/chat", async (req, res) => {
     try {
+        if (!process.env.GEMINI_API_KEY) {
+            return res.status(500).json({
+                error: "GEMINI_API_KEY is missing in Render Environment Variables."
+            });
+        }
+
         const { message, history = [] } = req.body;
 
         if (!message || typeof message !== "string") {
@@ -43,7 +52,7 @@ app.post("/api/chat", async (req, res) => {
         ];
 
         const response = await ai.models.generateContent({
-            model: process.env.GEMINI_MODEL || "gemini-4-hydrogen",
+            model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
             contents,
             config: {
                 systemInstruction:
@@ -51,11 +60,11 @@ app.post("/api/chat", async (req, res) => {
             }
         });
 
-        res.json({ reply: response.text });
+        res.json({ reply: response.text || "No response text returned." });
     } catch (error) {
-        console.error("AI error:", error.message);
+        console.error("AI error:", error);
         res.status(500).json({
-            error: "Something went wrong. Please try again."
+            error: error.message || "Something went wrong. Please try again."
         });
     }
 });
