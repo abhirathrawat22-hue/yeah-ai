@@ -11,7 +11,7 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => {
@@ -26,10 +26,32 @@ app.post("/api/chat", async (req, res) => {
             });
         }
 
-        const { message, history = [] } = req.body;
+        const { message, history = [], mode = "chat" } = req.body;
 
         if (!message || typeof message !== "string") {
             return res.status(400).json({ error: "Please enter a message." });
+        }
+
+        if (mode === "image") {
+            const imgResponse = await ai.models.generateImages({
+                model: process.env.GEMINI_IMAGE_MODEL || "imagen-3.0-generate-002",
+                prompt: message,
+                config: {
+                    numberOfImages: 1,
+                    outputMimeType: "image/png",
+                    aspectRatio: "1:1"
+                }
+            });
+
+            const base64 = imgResponse?.generatedImages?.[0]?.image?.imageBytes;
+            if (!base64) {
+                return res.status(500).json({ error: "No image was returned." });
+            }
+
+            return res.json({
+                type: "image",
+                imageUrl: `data:image/png;base64,${base64}`
+            });
         }
 
         const safeHistory = Array.isArray(history)
@@ -60,7 +82,10 @@ app.post("/api/chat", async (req, res) => {
             }
         });
 
-        res.json({ reply: response.text || "No response text returned." });
+        res.json({
+            type: "text",
+            reply: response.text || "No response text returned."
+        });
     } catch (error) {
         console.error("AI error:", error);
         res.status(500).json({
