@@ -13,7 +13,7 @@
             <button id="newChat">+ New Chat</button>
             <div class="side-label">ABOUT</div>
             <div class="side-info">Your personal AI assistant.</div>
-            <div class="sidebar-bottom">Yeah AI v1.0</div>
+            <div class="sidebar-bottom">Yeah AI v1.1</div>
         </aside>
 
         <main class="main">
@@ -26,12 +26,22 @@
             <div id="chat">
                 <div class="welcome">
                     <h1>Welcome to Yeah AI!</h1>
-                    <p>Your personal AI assistant. Ask me anything.</p>
+                    <p>Your personal AI assistant. Ask me anything or click + for images.</p>
                 </div>
             </div>
 
             <form id="chatForm">
+                <div id="modeBadge" class="mode-badge" hidden>
+                    <span>Image mode</span>
+                    <button type="button" id="clearModeBtn" title="Back to chat">×</button>
+                </div>
                 <div class="input-area">
+                    <div class="plus-wrap">
+                        <button type="button" id="plusBtn" title="More options">+</button>
+                        <div id="plusMenu" class="plus-menu" hidden>
+                            <button type="button" id="imageModeBtn">🖼 Create image</button>
+                        </div>
+                    </div>
                     <textarea id="message" rows="1" placeholder="Message Yeah AI..."></textarea>
                     <button type="submit" id="sendBtn">↑</button>
                 </div>
