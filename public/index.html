@@ -13,7 +13,7 @@
             <button id="newChat">+ New Chat</button>
             <div class="side-label">ABOUT</div>
             <div class="side-info">Your personal AI assistant.</div>
-            <div class="sidebar-bottom">Yeah AI v1.1</div>
+            <div class="sidebar-bottom">Yeah AI v1.2</div>
         </aside>
 
         <main class="main">
@@ -26,21 +26,30 @@
             <div id="chat">
                 <div class="welcome">
                     <h1>Welcome to Yeah AI!</h1>
-                    <p>Your personal AI assistant. Ask me anything or click + for images.</p>
+                    <p>Ask anything, attach a text/code file, or click + for modes.</p>
                 </div>
             </div>
 
             <form id="chatForm">
                 <div id="modeBadge" class="mode-badge" hidden>
-                    <span>Image mode</span>
+                    <span id="modeLabel">Chat mode</span>
                     <button type="button" id="clearModeBtn" title="Back to chat">×</button>
                 </div>
                 <div class="input-area">
                     <div class="plus-wrap">
                         <button type="button" id="plusBtn" title="More options">+</button>
-                        <div id="plusMenu" class="plus-menu" hidden>
-                            <button type="button" id="imageModeBtn">🖼 Create image</button>
+                        <div id="plusMenu" class="plus-menu" role="menu">
+                            <button type="button" id="attachFileBtn">📄 Attach text/code file</button>
+                            <button type="button" data-mode="study">📚 Study & explain</button>
+                            <button type="button" data-mode="brainstorm">💡 Brainstorm & plan</button>
+                            <button type="button" data-mode="translate">🌐 Translate (EN ↔ HI)</button>
                         </div>
+                        <input
+                            type="file"
+                            id="fileInput"
+                            accept=".txt,.md,.json,.csv,.js,.ts,.html,.css,.py,.xml"
+                            hidden
+                        >
                     </div>
                     <textarea id="message" rows="1" placeholder="Message Yeah AI..."></textarea>
                     <button type="submit" id="sendBtn">↑</button>
