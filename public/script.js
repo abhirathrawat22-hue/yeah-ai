@@ -4,30 +4,54 @@ const messageInput = document.getElementById("message");
 const sendBtn = document.getElementById("sendBtn");
 const plusBtn = document.getElementById("plusBtn");
 const plusMenu = document.getElementById("plusMenu");
-const imageModeBtn = document.getElementById("imageModeBtn");
+const attachFileBtn = document.getElementById("attachFileBtn");
+const fileInput = document.getElementById("fileInput");
 const modeBadge = document.getElementById("modeBadge");
+const modeLabel = document.getElementById("modeLabel");
 const clearModeBtn = document.getElementById("clearModeBtn");
 const sidebar = document.querySelector(".sidebar");
 const menuBtn = document.getElementById("menuBtn");
 const newChatBtn = document.getElementById("newChat");
 
+const MODE_LABELS = {
+    chat: "Chat mode",
+    study: "Study & explain",
+    brainstorm: "Brainstorm & plan",
+    translate: "Translate (EN ↔ HI)"
+};
+
 let history = [];
 let mode = "chat";
+let attachedFile = null;
+
+function updateBadge() {
+    const parts = [];
+    if (mode !== "chat") parts.push(MODE_LABELS[mode] || mode);
+    if (attachedFile) parts.push(`File: ${attachedFile.name}`);
+
+    if (parts.length === 0) {
+        modeBadge.hidden = true;
+    } else {
+        modeLabel.textContent = parts.join(" • ");
+        modeBadge.hidden = false;
+    }
+}
 
 function setMode(nextMode) {
     mode = nextMode;
-    const isImage = mode === "image";
-    if (modeBadge) modeBadge.hidden = !isImage;
-    if (messageInput) {
-        messageInput.placeholder = isImage
-            ? "Describe the image you want Yeah AI to create..."
-            : "Message Yeah AI...";
-    }
-    if (plusMenu) plusMenu.classList.remove("open");
+    messageInput.placeholder =
+        mode === "translate"
+            ? "Paste English or Hindi text to translate..."
+            : mode === "study"
+              ? "What topic should Yeah AI explain step by step?"
+              : mode === "brainstorm"
+                ? "What idea or plan should Yeah AI brainstorm?"
+                : "Message Yeah AI...";
+    updateBadge();
+    plusMenu.classList.remove("open");
 }
 
 function addMessage(text, type) {
-    if (!chat) return null;
     const div = document.createElement("div");
     div.className = "message " + type;
     div.textContent = text;
@@ -36,82 +60,73 @@ function addMessage(text, type) {
     return div;
 }
 
-function setImageMessage(container, imageUrl, promptText) {
-    if (!container) return;
-    container.textContent = "";
-
-    const label = document.createElement("div");
-    label.textContent = `Generated image for: "${promptText}"`;
-
-    const img = document.createElement("img");
-    img.src = imageUrl;
-    img.alt = promptText;
-
-    const dl = document.createElement("a");
-    dl.href = imageUrl;
-    dl.download = "yeah-ai-image.png";
-    dl.textContent = "Download image";
-    dl.style.display = "inline-block";
-    dl.style.marginTop = "8px";
-    dl.style.color = "#c2e7ff";
-
-    container.appendChild(label);
-    container.appendChild(img);
-    container.appendChild(dl);
-}
-
 function showWelcome() {
-    if (!chat) return;
     chat.innerHTML = `
         <div class="welcome">
             <h1>Welcome to Yeah AI!</h1>
-            <p>Your personal AI assistant. Ask me anything or click + for images.</p>
+            <p>Ask anything, attach a text/code file, or click + for modes.</p>
         </div>
     `;
 }
 
-if (plusBtn && plusMenu) {
-    plusBtn.addEventListener("click", (e) => {
-        e.preventDefault();
+plusBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    plusMenu.classList.toggle("open");
+});
+
+document.querySelectorAll(".plus-menu button[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        plusMenu.classList.toggle("open");
+        setMode(btn.dataset.mode);
+        messageInput.focus();
     });
-}
+});
 
-if (imageModeBtn) {
-    imageModeBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setMode("image");
-        messageInput?.focus();
-    });
-}
+attachFileBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    plusMenu.classList.remove("open");
+    fileInput.click();
+});
 
-if (clearModeBtn) {
-    clearModeBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        setMode("chat");
-        messageInput?.focus();
-    });
-}
+fileInput.addEventListener("change", async () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
 
-if (menuBtn && sidebar) {
-    menuBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        sidebar.classList.toggle("open");
-    });
-}
+    const text = await file.text();
+    attachedFile = {
+        name: file.name,
+        content: text.slice(0, 12000)
+    };
+    updateBadge();
+    messageInput.focus();
+});
 
-if (newChatBtn) {
-    newChatBtn.addEventListener("click", () => {
-        history = [];
-        setMode("chat");
-        showWelcome();
-    });
-}
+clearModeBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    mode = "chat";
+    attachedFile = null;
+    fileInput.value = "";
+    messageInput.placeholder = "Message Yeah AI...";
+    updateBadge();
+    messageInput.focus();
+});
+
+menuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    sidebar.classList.toggle("open");
+});
+
+newChatBtn.addEventListener("click", () => {
+    history = [];
+    attachedFile = null;
+    fileInput.value = "";
+    setMode("chat");
+    showWelcome();
+});
 
 document.addEventListener("click", (e) => {
-    if (plusMenu && !e.target.closest(".plus-wrap")) {
+    if (!e.target.closest(".plus-wrap")) {
         plusMenu.classList.remove("open");
     }
     if (sidebar && !e.target.closest(".sidebar") && !e.target.closest("#menuBtn")) {
@@ -119,83 +134,69 @@ document.addEventListener("click", (e) => {
     }
 });
 
-if (messageInput) {
-    messageInput.addEventListener("input", () => {
-        messageInput.style.height = "auto";
-        messageInput.style.height = Math.min(messageInput.scrollHeight, 150) + "px";
-    });
+messageInput.addEventListener("input", () => {
+    messageInput.style.height = "auto";
+    messageInput.style.height = Math.min(messageInput.scrollHeight, 150) + "px";
+});
 
-    messageInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            form?.requestSubmit();
-        }
-    });
-}
-
-if (form) {
-    form.addEventListener("submit", async (e) => {
+messageInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
+        form.requestSubmit();
+    }
+});
 
-        const message = messageInput ? messageInput.value.trim() : "";
-        if (!message) return;
+form.addEventListener("submit", async (e) => {
+    e.preventDefault();
 
-        const welcome = chat?.querySelector(".welcome");
-        if (welcome) welcome.remove();
+    const rawMessage = messageInput.value.trim();
+    if (!rawMessage && !attachedFile) return;
 
-        addMessage(message, "user");
-        if (messageInput) {
-            messageInput.value = "";
-            messageInput.style.height = "auto";
+    const welcome = chat.querySelector(".welcome");
+    if (welcome) welcome.remove();
+
+    const displayText = attachedFile
+        ? `${rawMessage || "Please review this file."}\n[Attached: ${attachedFile.name}]`
+        : rawMessage;
+
+    addMessage(displayText, "user");
+
+    const payloadMessage = attachedFile
+        ? `${rawMessage || "Please review and summarize this file."}\n\n--- File: ${attachedFile.name} ---\n${attachedFile.content}`
+        : rawMessage;
+
+    messageInput.value = "";
+    messageInput.style.height = "auto";
+    attachedFile = null;
+    fileInput.value = "";
+    updateBadge();
+    sendBtn.disabled = true;
+
+    const loading = addMessage("Yeah AI is thinking...", "bot");
+
+    try {
+        const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: payloadMessage, history, mode })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+            throw new Error(data.error || `Request failed (${response.status})`);
         }
-        if (sendBtn) sendBtn.disabled = true;
 
-        const loading = addMessage(
-            mode === "image" ? "Yeah AI is creating your image..." : "Yeah AI is thinking...",
-            "bot"
+        const replyText = data.reply || "No response text returned.";
+        loading.textContent = replyText;
+        history.push(
+            { role: "user", content: payloadMessage },
+            { role: "assistant", content: replyText }
         );
-
-        try {
-            const response = await fetch("/api/chat", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ message, history, mode })
-            });
-
-            const rawText = await response.text();
-            let data = {};
-            try {
-                data = rawText ? JSON.parse(rawText) : {};
-            } catch {
-                throw new Error(rawText || `HTTP ${response.status}`);
-            }
-
-            if (!response.ok) {
-                throw new Error(data.error || `Request failed (${response.status})`);
-            }
-
-            if (data.type === "image" && data.imageUrl) {
-                setImageMessage(loading, data.imageUrl, message);
-                history.push(
-                    { role: "user", content: `[Image request] ${message}` },
-                    { role: "assistant", content: "[Generated an image]" }
-                );
-            } else {
-                const replyText = data.reply || "No response text returned.";
-                if (loading) loading.textContent = replyText;
-                history.push(
-                    { role: "user", content: message },
-                    { role: "assistant", content: replyText }
-                );
-            }
-        } catch (error) {
-            if (loading) {
-                loading.textContent = "Error: " + (error?.message || "Failed to fetch");
-            }
-        } finally {
-            if (sendBtn) sendBtn.disabled = false;
-            messageInput?.focus();
-            if (chat) chat.scrollTop = chat.scrollHeight;
-        }
-    });
-}
+    } catch (error) {
+        loading.textContent = "Error: " + (error.message || "Failed to fetch");
+    } finally {
+        sendBtn.disabled = false;
+        messageInput.focus();
+        chat.scrollTop = chat.scrollHeight;
+    }
+});
