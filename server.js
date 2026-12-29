@@ -93,8 +93,17 @@ app.post("/api/chat", async (req, res) => {
         });
     } catch (error) {
         console.error("AI error:", error);
-        res.status(500).json({
-            error: error.message || "Something went wrong. Please try again."
+
+        const rawMessage = error?.message || "Something went wrong. Please try again.";
+        const isQuota =
+            error?.status === 429 ||
+            rawMessage.includes("429") ||
+            rawMessage.includes("RESOURCE_EXHAUSTED");
+
+        res.status(isQuota ? 429 : 500).json({
+            error: isQuota
+                ? "Image/API quota limit reached on the current key (limit: 0 for image model). Check billing or use text chat."
+                : rawMessage
         });
     }
 });
