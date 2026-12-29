@@ -33,24 +33,29 @@ app.post("/api/chat", async (req, res) => {
         }
 
         if (mode === "image") {
-            const imgResponse = await ai.models.generateImages({
-                model: process.env.GEMINI_IMAGE_MODEL || "imagen-3.0-generate-002",
-                prompt: message,
+            const imgResponse = await ai.models.generateContent({
+                model: process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3",
+                contents: message,
                 config: {
-                    numberOfImages: 1,
-                    outputMimeType: "image/png",
-                    aspectRatio: "1:1"
+                    responseModalities: ["IMAGE"]
                 }
             });
 
-            const base64 = imgResponse?.generatedImages?.[0]?.image?.imageBytes;
-            if (!base64) {
-                return res.status(500).json({ error: "No image was returned." });
+            const parts = imgResponse?.candidates?.[0]?.content?.parts || [];
+            const imagePart = parts.find((part) => part.inlineData?.data);
+
+            if (!imagePart) {
+                return res.status(500).json({
+                    error: "No image was returned by the model. Try a different prompt."
+                });
             }
+
+            const mimeType = imagePart.inlineData.mimeType || "image/png";
+            const base64 = imagePart.inlineData.data;
 
             return res.json({
                 type: "image",
-                imageUrl: `data:image/png;base64,${base64}`
+                imageUrl: `data:${mimeType};base64,${base64}`
             });
         }
 
