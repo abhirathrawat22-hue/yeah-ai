@@ -11,6 +11,13 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
 
+const MODE_INSTRUCTIONS = {
+    chat: "You are Yeah AI, a helpful, intelligent, and friendly AI assistant. Answer clearly and accurately.",
+    study: "You are Yeah AI in Study mode. Break topics down simply with short headings, examples, and a quick recap.",
+    brainstorm: "You are Yeah AI in Brainstorm mode. Give practical, structured ideas, options, and next steps.",
+    translate: "You are Yeah AI in Translation mode. Translate accurately between English and Hindi, keeping natural tone."
+};
+
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -27,36 +34,8 @@ app.post("/api/chat", async (req, res) => {
         }
 
         const { message, history = [], mode = "chat" } = req.body;
-
         if (!message || typeof message !== "string") {
             return res.status(400).json({ error: "Please enter a message." });
-        }
-
-        if (mode === "image") {
-            const imgResponse = await ai.models.generateContent({
-                model: process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3",
-                contents: message,
-                config: {
-                    responseModalities: ["IMAGE"]
-                }
-            });
-
-            const parts = imgResponse?.candidates?.[0]?.content?.parts || [];
-            const imagePart = parts.find((part) => part.inlineData?.data);
-
-            if (!imagePart) {
-                return res.status(500).json({
-                    error: "No image was returned by the model. Try a different prompt."
-                });
-            }
-
-            const mimeType = imagePart.inlineData.mimeType || "image/png";
-            const base64 = imagePart.inlineData.data;
-
-            return res.json({
-                type: "image",
-                imageUrl: `data:${mimeType};base64,${base64}`
-            });
         }
 
         const safeHistory = Array.isArray(history)
@@ -78,13 +57,12 @@ app.post("/api/chat", async (req, res) => {
             { role: "user", parts: [{ text: message }] }
         ];
 
+        const systemInstruction = MODE_INSTRUCTIONS[mode] || MODE_INSTRUCTIONS.chat;
+
         const response = await ai.models.generateContent({
             model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
             contents,
-            config: {
-                systemInstruction:
-                    "You are Yeah AI, a helpful, intelligent, and friendly AI assistant. Answer clearly and accurately."
-            }
+            config: { systemInstruction }
         });
 
         res.json({
@@ -93,7 +71,6 @@ app.post("/api/chat", async (req, res) => {
         });
     } catch (error) {
         console.error("AI error:", error);
-
         const rawMessage = error?.message || "Something went wrong. Please try again.";
         const isQuota =
             error?.status === 429 ||
@@ -102,7 +79,7 @@ app.post("/api/chat", async (req, res) => {
 
         res.status(isQuota ? 429 : 500).json({
             error: isQuota
-                ? "Image/API quota limit reached on the current key (limit: 0 for image model). Check billing or use text chat."
+                ? "API quota limit reached for this key. Check your plan or try again later."
                 : rawMessage
         });
     }
