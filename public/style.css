@@ -20,24 +20,31 @@ html, body {
 }
 
 .sidebar {
-    width: 260px;
+    width: 270px;
     background: #1e1f20;
     border-right: 1px solid #2e3033;
-    padding: 22px 16px;
+    padding: 20px 14px;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
     z-index: 30;
 }
 
+.sidebar-top {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
 .sidebar h2 {
     font-size: 20px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
     color: #ffffff;
 }
 
 #newChat {
-    padding: 12px 14px;
+    padding: 11px 14px;
     border: 1px solid #3c4043;
     background: #282a2c;
     color: #ffffff;
@@ -45,6 +52,7 @@ html, body {
     cursor: pointer;
     text-align: left;
     font-size: 14px;
+    flex-shrink: 0;
 }
 
 #newChat:hover {
@@ -55,18 +63,77 @@ html, body {
     color: #9aa0a6;
     font-size: 11px;
     letter-spacing: 0.08em;
-    margin-top: 28px;
+    margin-top: 20px;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.chat-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 2px;
+}
+
+.chat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 4px 6px;
+}
+
+.chat-item:hover {
+    background: #282a2c;
+}
+
+.chat-item.active {
+    background: #2e3135;
+    border-color: #444746;
+}
+
+.chat-item-title {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #e3e3e3;
+    text-align: left;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 6px 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chat-item-delete {
+    background: transparent;
+    border: none;
+    color: #9aa0a6;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
+.chat-item-delete:hover {
+    background: #3b2626;
+    color: #ff9b9b;
 }
 
 .side-info {
-    margin-top: 10px;
     color: #c4c7c5;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1.5;
 }
 
 .sidebar-bottom {
-    margin-top: auto;
+    margin-top: 16px;
     color: #8e918f;
     font-size: 12px;
 }
@@ -90,10 +157,13 @@ header {
     flex-shrink: 0;
 }
 
-header span:first-of-type {
+#headerTitle {
     font-weight: 600;
     font-size: 16px;
     color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 #menuBtn {
@@ -106,12 +176,14 @@ header span:first-of-type {
     height: 38px;
     font-size: 18px;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .status {
     margin-left: auto;
     color: #6dd58c;
     font-size: 12px;
+    flex-shrink: 0;
 }
 
 #chat {
