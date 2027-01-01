@@ -9,17 +9,22 @@
 <body>
     <div class="app">
         <aside class="sidebar">
-            <h2>Yeah AI</h2>
-            <button id="newChat">+ New Chat</button>
+            <div class="sidebar-top">
+                <h2>Yeah AI</h2>
+                <button id="newChat">+ New Chat</button>
+                <div class="side-label">CHATS</div>
+                <div id="chatList" class="chat-list"></div>
+            </div>
+
             <div class="side-label">ABOUT</div>
             <div class="side-info">Your personal AI assistant.</div>
-            <div class="sidebar-bottom">Yeah AI v1.2</div>
+            <div class="sidebar-bottom">Yeah AI v1.3</div>
         </aside>
 
         <main class="main">
             <header>
-                <button id="menuBtn">☰</button>
-                <span>Yeah AI</span>
+                <button id="menuBtn" title="Menu">☰</button>
+                <span id="headerTitle">Yeah AI</span>
                 <span class="status">● Online</span>
             </header>
 
