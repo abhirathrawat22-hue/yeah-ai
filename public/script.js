@@ -1,4 +1,8 @@
+const STORAGE_KEY = "yeah_ai_chats_v1";
+
 const chat = document.getElementById("chat");
+const chatList = document.getElementById("chatList");
+const headerTitle = document.getElementById("headerTitle");
 const form = document.getElementById("chatForm");
 const messageInput = document.getElementById("message");
 const sendBtn = document.getElementById("sendBtn");
@@ -20,13 +24,70 @@ const MODE_LABELS = {
     translate: "Translate (EN ↔ HI)"
 };
 
-let history = [];
-let mode = "chat";
+let sessions = loadSessions();
+let activeSessionId = sessions[0]?.id || createAndSaveEmptySession();
 let attachedFile = null;
 
+function createId() {
+    return "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+}
+
+function createEmptySession() {
+    return {
+        id: createId(),
+        title: "New Chat",
+        mode: "chat",
+        history: [],
+        messages: []
+    };
+}
+
+function loadSessions() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function saveSessions() {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 50)));
+    } catch {
+        // Ignore storage quota errors
+    }
+}
+
+function createAndSaveEmptySession() {
+    const fresh = createEmptySession();
+    sessions.unshift(fresh);
+    saveSessions();
+    return fresh.id;
+}
+
+function getActiveSession() {
+    let current = sessions.find((s) => s.id === activeSessionId);
+    if (!current) {
+        current = createEmptySession();
+        sessions.unshift(current);
+        activeSessionId = current.id;
+        saveSessions();
+    }
+    return current;
+}
+
+function makeTitleFromText(text) {
+    const clean = text.replace(/\s+/g, " ").trim();
+    if (!clean) return "New Chat";
+    return clean.length > 36 ? clean.slice(0, 36) + "..." : clean;
+}
+
 function updateBadge() {
+    const current = getActiveSession();
     const parts = [];
-    if (mode !== "chat") parts.push(MODE_LABELS[mode] || mode);
+    if (current.mode !== "chat") parts.push(MODE_LABELS[current.mode] || current.mode);
     if (attachedFile) parts.push(`File: ${attachedFile.name}`);
 
     if (parts.length === 0) {
@@ -37,21 +98,22 @@ function updateBadge() {
     }
 }
 
-function setMode(nextMode) {
-    mode = nextMode;
+function applyModeUI(nextMode) {
+    const current = getActiveSession();
+    current.mode = nextMode;
     messageInput.placeholder =
-        mode === "translate"
+        nextMode === "translate"
             ? "Paste English or Hindi text to translate..."
-            : mode === "study"
+            : nextMode === "study"
               ? "What topic should Yeah AI explain step by step?"
-              : mode === "brainstorm"
+              : nextMode === "brainstorm"
                 ? "What idea or plan should Yeah AI brainstorm?"
                 : "Message Yeah AI...";
     updateBadge();
-    plusMenu.classList.remove("open");
+    saveSessions();
 }
 
-function addMessage(text, type) {
+function appendMessageElement(text, type) {
     const div = document.createElement("div");
     div.className = "message " + type;
     div.textContent = text;
@@ -60,13 +122,77 @@ function addMessage(text, type) {
     return div;
 }
 
-function showWelcome() {
-    chat.innerHTML = `
-        <div class="welcome">
-            <h1>Welcome to Yeah AI!</h1>
-            <p>Ask anything, attach a text/code file, or click + for modes.</p>
-        </div>
-    `;
+function renderChatList() {
+    chatList.innerHTML = "";
+    sessions.forEach((session) => {
+        const item = document.createElement("div");
+        item.className = "chat-item" + (session.id === activeSessionId ? " active" : "");
+
+        const titleBtn = document.createElement("button");
+        titleBtn.type = "button";
+        titleBtn.className = "chat-item-title";
+        titleBtn.textContent = session.title || "New Chat";
+        titleBtn.title = session.title || "New Chat";
+        titleBtn.addEventListener("click", () => {
+            switchToSession(session.id);
+            sidebar.classList.remove("open");
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "chat-item-delete";
+        delBtn.textContent = "×";
+        delBtn.title = "Delete chat";
+        delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteSession(session.id);
+        });
+
+        item.appendChild(titleBtn);
+        item.appendChild(delBtn);
+        chatList.appendChild(item);
+    });
+}
+
+function renderActiveSession() {
+    const current = getActiveSession();
+    headerTitle.textContent = current.title || "Yeah AI";
+    applyModeUI(current.mode || "chat");
+
+    chat.innerHTML = "";
+    if (!current.messages.length) {
+        chat.innerHTML = `
+            <div class="welcome">
+                <h1>Welcome to Yeah AI!</h1>
+                <p>Ask anything, attach a text/code file, or click + for modes.</p>
+            </div>
+        `;
+    } else {
+        current.messages.forEach((msg) => {
+            appendMessageElement(msg.text, msg.type);
+        });
+    }
+    renderChatList();
+}
+
+function switchToSession(sessionId) {
+    activeSessionId = sessionId;
+    attachedFile = null;
+    fileInput.value = "";
+    renderActiveSession();
+}
+
+function deleteSession(sessionId) {
+    sessions = sessions.filter((s) => s.id !== sessionId);
+    if (sessions.length === 0) {
+        const fresh = createEmptySession();
+        sessions.push(fresh);
+        activeSessionId = fresh.id;
+    } else if (activeSessionId === sessionId) {
+        activeSessionId = sessions[0].id;
+    }
+    saveSessions();
+    renderActiveSession();
 }
 
 plusBtn.addEventListener("click", (e) => {
@@ -78,7 +204,8 @@ plusBtn.addEventListener("click", (e) => {
 document.querySelectorAll(".plus-menu button[data-mode]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        setMode(btn.dataset.mode);
+        applyModeUI(btn.dataset.mode);
+        plusMenu.classList.remove("open");
         messageInput.focus();
     });
 });
@@ -104,11 +231,9 @@ fileInput.addEventListener("change", async () => {
 
 clearModeBtn.addEventListener("click", (e) => {
     e.preventDefault();
-    mode = "chat";
     attachedFile = null;
     fileInput.value = "";
-    messageInput.placeholder = "Message Yeah AI...";
-    updateBadge();
+    applyModeUI("chat");
     messageInput.focus();
 });
 
@@ -118,15 +243,24 @@ menuBtn.addEventListener("click", (e) => {
 });
 
 newChatBtn.addEventListener("click", () => {
-    history = [];
+    const existingEmpty = sessions.find((s) => s.messages.length === 0);
+    if (existingEmpty) {
+        activeSessionId = existingEmpty.id;
+    } else {
+        const fresh = createEmptySession();
+        sessions.unshift(fresh);
+        activeSessionId = fresh.id;
+        saveSessions();
+    }
     attachedFile = null;
     fileInput.value = "";
-    setMode("chat");
-    showWelcome();
+    renderActiveSession();
+    sidebar.classList.remove("open");
+    messageInput.focus();
 });
 
 document.addEventListener("click", (e) => {
-    if (!e.target.closest(".plus-wrap")) {
+    if (plusMenu && !e.target.closest(".plus-wrap")) {
         plusMenu.classList.remove("open");
     }
     if (sidebar && !e.target.closest(".sidebar") && !e.target.closest("#menuBtn")) {
@@ -152,6 +286,7 @@ form.addEventListener("submit", async (e) => {
     const rawMessage = messageInput.value.trim();
     if (!rawMessage && !attachedFile) return;
 
+    const current = getActiveSession();
     const welcome = chat.querySelector(".welcome");
     if (welcome) welcome.remove();
 
@@ -159,7 +294,14 @@ form.addEventListener("submit", async (e) => {
         ? `${rawMessage || "Please review this file."}\n[Attached: ${attachedFile.name}]`
         : rawMessage;
 
-    addMessage(displayText, "user");
+    if (current.messages.length === 0) {
+        current.title = makeTitleFromText(rawMessage || attachedFile.name);
+        headerTitle.textContent = current.title;
+        renderChatList();
+    }
+
+    current.messages.push({ type: "user", text: displayText });
+    appendMessageElement(displayText, "user");
 
     const payloadMessage = attachedFile
         ? `${rawMessage || "Please review and summarize this file."}\n\n--- File: ${attachedFile.name} ---\n${attachedFile.content}`
@@ -170,15 +312,20 @@ form.addEventListener("submit", async (e) => {
     attachedFile = null;
     fileInput.value = "";
     updateBadge();
+    saveSessions();
     sendBtn.disabled = true;
 
-    const loading = addMessage("Yeah AI is thinking...", "bot");
+    const loading = appendMessageElement("Yeah AI is thinking...", "bot");
 
     try {
         const response = await fetch("/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: payloadMessage, history, mode })
+            body: JSON.stringify({
+                message: payloadMessage,
+                history: current.history,
+                mode: current.mode
+            })
         });
 
         const data = await response.json();
@@ -188,15 +335,23 @@ form.addEventListener("submit", async (e) => {
 
         const replyText = data.reply || "No response text returned.";
         loading.textContent = replyText;
-        history.push(
+
+        current.messages.push({ type: "bot", text: replyText });
+        current.history.push(
             { role: "user", content: payloadMessage },
             { role: "assistant", content: replyText }
         );
+        saveSessions();
     } catch (error) {
-        loading.textContent = "Error: " + (error.message || "Failed to fetch");
+        const errText = "Error: " + (error.message || "Failed to fetch");
+        loading.textContent = errText;
+        current.messages.push({ type: "bot", text: errText });
+        saveSessions();
     } finally {
         sendBtn.disabled = false;
         messageInput.focus();
         chat.scrollTop = chat.scrollHeight;
     }
 });
+
+renderActiveSession();
